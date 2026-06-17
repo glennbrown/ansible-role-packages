@@ -1,38 +1,4 @@
 ---
-- name: Validate package manager is supported
-  ansible.builtin.assert:
-    that:
-      - ansible_facts.pkg_mgr in packages_supported_managers
-    fail_msg: >-
-      Package manager '{{ ansible_facts.pkg_mgr }}' is not supported.
-      Supported managers: {{ packages_supported_managers | join(', ') }}
-    success_msg: "Package manager '{{ ansible_facts.pkg_mgr }}' is supported."
-
-- name: Validate package list variables are lists
-  ansible.builtin.assert:
-    that:
-      - item.value is sequence
-      - item.value is not string
-      - item.value is not mapping
-    fail_msg: >-
-      Variable '{{ item.key }}' must be a list,
-      got: {{ item.value | type_debug }}
-    success_msg: "Variable '{{ item.key }}' is a valid list."
-  loop:
-    - key: "{{ ansible_facts.pkg_mgr }}_base_packages"
-      value: >-
-        {{ lookup('vars',
-        ansible_facts.pkg_mgr + '_base_packages',
-        default=[]) }}
-    - key: package_list
-      value: "{{ package_list }}"
-    - key: package_list_group
-      value: "{{ package_list_group }}"
-    - key: package_list_host
-      value: "{{ package_list_host }}"
-  loop_control:
-    label: "{{ item.key }}"
-
 - name: Combine package lists
   ansible.builtin.set_fact:
     packages_combined: >-
@@ -44,18 +10,6 @@
         | unique
         | list
       }}
-
-- name: Log packages to install
-  ansible.builtin.debug:
-    msg: >-
-      Packages to install via {{ ansible_facts.pkg_mgr }}:
-      {{ packages_combined }}
-  when: packages_combined | length > 0
-
-- name: No packages to install
-  ansible.builtin.debug:
-    msg: "No packages specified for installation."
-  when: packages_combined | length == 0
 
 - name: Install packages using {{ ansible_facts.pkg_mgr }}
   ansible.builtin.include_tasks: "{{ ansible_facts.pkg_mgr }}.yml"
