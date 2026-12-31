@@ -31,4 +31,4 @@ This is ansible role is designed to install packages on linux systems. It provid
 
 ### Guidelines
 
-The role should accept the following variables <ansible_pkg_mgr>_base_packages, package_list, package_list_group and package_list_host. It should combine all the variables with unique only entries and iterate through the results to install required packages.
+The role should accept the following variables <ansible_pkg_mgr>_base_packages, package_list, package_list_group and package_list_host. The packages_mode variable selects what is installed. `package_additions` (the default) combines package_list, package_list_group and package_list_host. `baseline` uses only <ansible_pkg_mgr>_base_packages. In both modes the role should keep unique entries only and iterate through the results to install required packages. On Debian and Ubuntu, snaps listed in snap_packages are installed as well, with optional classic confinement and aliases.

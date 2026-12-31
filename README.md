@@ -7,16 +7,27 @@ interface across distributions.
 ## Requirements
 
 - Ansible >= 2.14
-- `community.general` collection (for zypper and pacman targets)
+- `community.general` collection (for zypper, pacman and snap tasks)
 
 ## Role Variables
 
-All variables default to empty lists and are safe to omit.
+All package lists default to empty lists and are safe to omit.
+
+### Install mode
+
+`packages_mode` selects which lists are installed.
+
+| Value | Installs |
+|---|---|
+| `package_additions` (default) | `package_list`, `package_list_group` and `package_list_host` |
+| `baseline` | Only `<mgr>_base_packages` |
+
+Any other value fails the play.
 
 ### Package manager base packages
 
-Distro-specific baseline packages. Only the list matching the current host's
-package manager is used.
+Distro-specific baseline packages, installed only in `baseline` mode. Only the
+list matching the current host's package manager is used.
 
 | Variable | Package manager |
 |---|---|
@@ -27,7 +38,7 @@ package manager is used.
 
 ### Shared package lists
 
-Applied to every host regardless of package manager.
+Installed in `package_additions` mode, regardless of package manager.
 
 | Variable | Scope | Typical source |
 |---|---|---|
@@ -35,12 +46,38 @@ Applied to every host regardless of package manager.
 | `package_list_group` | Host group | `group_vars/<group>` |
 | `package_list_host` | Single host | `host_vars/<host>` |
 
-All four sources are merged and deduplicated before installation. The
-combination order (lowest to highest specificity) is:
+The three lists are merged and deduplicated before installation, in this order:
 
 ```
-<mgr>_base_packages + package_list + package_list_group + package_list_host
+package_list + package_list_group + package_list_host
 ```
+
+### Snap packages
+
+Snaps listed in `snap_packages` are installed on Debian and Ubuntu hosts, in
+either `packages_mode`. The variable is ignored on other distributions. The role
+installs `snapd` first if it is missing.
+
+| Key | Required | Description |
+|---|---|---|
+| `name` | Yes | Name of the snap |
+| `classic` | No | Install with classic confinement (default `false`) |
+| `alias` | No | Alias, or list of aliases, to create |
+| `app` | No | App inside the snap that the alias points to, when it differs from the snap name |
+
+```yaml
+snap_packages:
+  - name: chezmoi
+    classic: true
+  - name: container-top
+    app: ctop
+    alias: ctop
+```
+
+Each snap is also linked from `/snap/bin` into `/usr/bin`. When a snap has an
+`alias`, the alias is linked instead of the snap name. With the example above the
+role creates `/usr/bin/chezmoi` and `/usr/bin/ctop`. The task fails rather than
+overwrite a regular file that already exists in `/usr/bin`.
 
 ## Supported Platforms
 
@@ -78,6 +115,18 @@ combination order (lowest to highest specificity) is:
           - strace
 ```
 
+### Installing the baseline
+
+```yaml
+- hosts: all
+  roles:
+    - role: glennbrown.packages
+      vars:
+        packages_mode: baseline
+```
+
+Or select it for a single run with `ansible-playbook <playbook> -e packages_mode=baseline`.
+
 ### Using group_vars / host_vars
 
 ```yaml
@@ -94,7 +143,7 @@ package_list_host:
 ## Dependencies
 
 No role dependencies. The `community.general` collection must be installed
-when targeting zypper or pacman hosts:
+when targeting zypper or pacman hosts, or installing snaps:
 
 ```bash
 ansible-galaxy collection install community.general

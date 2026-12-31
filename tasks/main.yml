@@ -1,16 +1,28 @@
 ---
+- name: Validate packages_mode
+  ansible.builtin.assert:
+    that: packages_mode in ['baseline', 'package_additions']
+    fail_msg: >-
+      packages_mode must be 'baseline' or 'package_additions',
+      got '{{ packages_mode }}'
+    quiet: true
+
 - name: Combine package lists
   ansible.builtin.set_fact:
     packages_combined: >-
       {{
-        (lookup('vars', ansible_facts.pkg_mgr + '_base_packages', default=[]))
-        + package_list
-        + package_list_group
-        + package_list_host
-        | unique
-        | list
+        (lookup('vars', ansible_facts.pkg_mgr + '_base_packages', default=[])
+         if packages_mode == 'baseline'
+         else package_list + package_list_group + package_list_host)
+        | unique | list
       }}
 
 - name: Install packages using {{ ansible_facts.pkg_mgr }}
   ansible.builtin.include_tasks: "{{ ansible_facts.pkg_mgr }}.yml"
   when: packages_combined | length > 0
+
+- name: Install snap packages
+  ansible.builtin.include_tasks: snap.yml
+  when:
+    - ansible_facts.os_family == 'Debian'
+    - snap_packages | length > 0
