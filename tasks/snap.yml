@@ -1,0 +1,52 @@
+---
+- name: Install snapd
+  ansible.builtin.apt:
+    name: snapd
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Enable and start snapd
+  ansible.builtin.systemd_service:
+    name: snapd.socket
+    enabled: true
+    state: started
+
+# A freshly installed snapd refuses installs until it has finished seeding.
+# There is no module for this.
+- name: Wait for snapd to be ready
+  ansible.builtin.command:
+    cmd: snap wait system seed.loaded
+  changed_when: false
+
+- name: Install snaps
+  community.general.snap:
+    name: "{{ item.name }}"
+    classic: "{{ item.classic | default(false) }}"
+    state: present
+  loop: "{{ snap_packages }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Create snap aliases
+  community.general.snap_alias:
+    name: "{{ item.name ~ ('.' ~ item.app if item.app is defined else '') }}"
+    alias: "{{ item.alias }}"
+    state: present
+  loop: "{{ snap_packages | selectattr('alias', 'defined') }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+# Link each snap into /usr/bin. Snaps with an alias are linked by the alias.
+- name: Symlink snap commands into /usr/bin
+  ansible.builtin.file:
+    src: "/snap/bin/{{ item }}"
+    dest: "/usr/bin/{{ item }}"
+    state: link
+  loop: >-
+    {{
+      (snap_packages | selectattr('alias', 'defined')
+       | map(attribute='alias') | flatten)
+      + (snap_packages | rejectattr('alias', 'defined')
+         | map(attribute='name'))
+    }}
