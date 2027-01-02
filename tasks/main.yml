@@ -1,4 +1,9 @@
 ---
+
+- name: Set baseline packages
+  ansible.builtin.include_vars:
+    file: "{{ ansible_facts.os_family }}.yml"
+
 - name: Validate packages_mode
   ansible.builtin.assert:
     that: packages_mode in ['baseline', 'package_additions']
